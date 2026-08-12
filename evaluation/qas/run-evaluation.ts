@@ -7,13 +7,13 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { join } from 'path';
 import fetch from 'node-fetch';
-import { runOrchestrator } from '../agent.js';
+import { runOrchestrator } from '../../src/agent.js';
 import { evaluateQAS } from './qas-evaluator.js';
 import type { TestQuestion, TestResult, EvaluationResult } from './evaluation-types.js';
 
 // Configuration
-const TEST_QUESTIONS_PATH = join(process.cwd(), 'test_workflow', 'test_questions_answers.json');
-const REPORTS_DIR = join(process.cwd(), 'reports', 'evaluation-runs');
+const TEST_QUESTIONS_PATH = join(process.cwd(), 'evaluation', 'qas', 'test-cases', 'test_questions_answers.json');
+const REPORTS_DIR = join(process.cwd(), 'evaluation-results', 'qas-runs');
 const DOCKING_API_URL = "http://localhost:8088/qa";
 
 /**

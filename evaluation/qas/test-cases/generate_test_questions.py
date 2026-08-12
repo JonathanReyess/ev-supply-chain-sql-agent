@@ -16,7 +16,7 @@ genai.configure(api_key=os.getenv('GOOGLE_API_KEY'))
 model = genai.GenerativeModel('gemini-2.0-flash-exp')
 
 DB_PATH = 'data/ev_supply_chain.db'
-OUTPUT_FILE = 'test_questions_answers.json'
+OUTPUT_FILE = 'evaluation/qas/test-cases/test_questions_answers.json'
 
 
 def get_database_schema():

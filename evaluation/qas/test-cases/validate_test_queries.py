@@ -14,9 +14,9 @@ def validate_sql_queries():
     
     # Load test cases
     try:
-        with open('test_questions_answers.json', 'r') as f:
+        with open('evaluation/qas/test-cases/test_questions_answers.json', 'r') as f:
             data = json.load(f)
-        
+
         # Handle both formats
         if isinstance(data, dict) and 'test_cases' in data:
             test_cases = data['test_cases']
@@ -25,9 +25,9 @@ def validate_sql_queries():
         else:
             print("❌ Invalid JSON format")
             return
-            
+
     except FileNotFoundError:
-        print("❌ test_questions_answers.json not found")
+        print("❌ evaluation/qas/test-cases/test_questions_answers.json not found")
         print("   Generate it using ChatGPT/Claude first")
         return
     

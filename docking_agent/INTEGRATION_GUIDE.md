@@ -604,7 +604,7 @@ os.environ["GOOGLE_API_KEY"] = "your_key"
 
 For integration support:
 1. Review this guide
-2. Check [ADVANCED_FEATURES.md](./ADVANCED_FEATURES.md)
-3. Run test suite: `python3 docking_agent/test_advanced.py`
+2. Check [README.md](./README.md) for the full feature list
+3. Run test suite (from repo root): `python3 -m docking_agent.tests.test_advanced`
 4. Check API docs: http://localhost:8088/docs
 

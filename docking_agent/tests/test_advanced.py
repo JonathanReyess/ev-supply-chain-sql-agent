@@ -16,7 +16,7 @@ from docking_agent.nlp_engine import AdvancedNLPEngine
 from docking_agent.reasoning_engine import ReasoningEngine
 from docking_agent.query_handlers import QueryHandlers
 from docking_agent.orchestrator import DockingOrchestrator, ToolCall
-from docking_agent.qa import answer_question
+from docking_agent.api import qa as _qa_endpoint, QARequest
 
 
 class TestResults:
@@ -245,7 +245,7 @@ def test_end_to_end(results: TestResults):
     
     for question in test_questions:
         try:
-            result = answer_question(question)
+            result = _qa_endpoint(QARequest(question=question))
             
             if "answer" in result or "explanation" in result:
                 # Check for router info

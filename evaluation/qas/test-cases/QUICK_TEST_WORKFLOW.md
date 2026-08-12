@@ -15,11 +15,13 @@ Instead of burning API tokens on generation, we:
 
 ### Step 1: Extract Database Schema (Done!)
 
+Run from the repo root:
+
 ```bash
-python3 extract_schema.py
+python3 evaluation/qas/test-cases/extract_schema.py
 ```
 
-**Output**: `schema_for_llm.txt` (complete database schema with sample data)
+**Output**: `evaluation/qas/test-cases/schema_for_llm.txt` (complete database schema with sample data)
 
 ✅ **Already completed!** You now have the schema file.
 
@@ -78,18 +80,20 @@ Generate exactly 25 questions following the format above.
 ```
 
 **Then**:
-1. Copy ALL contents of `schema_for_llm.txt`
+1. Copy ALL contents of `evaluation/qas/test-cases/schema_for_llm.txt`
 2. Paste where it says `[NOW PASTE CONTENTS...]`
 3. Hit Enter
 4. Copy the JSON output
-5. Save as `test_questions_answers.json`
+5. Save as `evaluation/qas/test-cases/test_questions_answers.json`
 
 ---
 
 ### Step 3: Validate Generated Queries
 
+Run from the repo root:
+
 ```bash
-python3 validate_test_queries.py
+python3 evaluation/qas/test-cases/validate_test_queries.py
 ```
 
 **What it does**:
@@ -119,7 +123,7 @@ SQL: SELECT AVG(JULIANDAY(delivery_date) - JULIANDAY...
 If some queries fail:
 1. Check the error messages from `validate_test_queries.py`
 2. Fix the SQL in `test_questions_answers.json`
-3. Run `python3 validate_test_queries.py` again
+3. Run `python3 evaluation/qas/test-cases/validate_test_queries.py` again
 4. Repeat until all queries pass
 
 **Common fixes**:
@@ -132,18 +136,19 @@ If some queries fail:
 
 ### Step 5: Run Full Test Suite
 
-Once all queries validate:
+Once all queries validate, run the actual QAS evaluation (see [../README.md](../README.md)):
 
 ```bash
-# Test the orchestrator with your questions
-python3 test_orchestrator_metrics.py
+npm run evaluate
 ```
 
-This will measure all 5 metrics using your generated test questions.
+This scores every generated test question with the QAS methodology (semantic + execution + datatype).
 
 ---
 
 ## 📁 Files Created
+
+All under `evaluation/qas/test-cases/`:
 
 | File | Purpose | Size |
 |------|---------|------|
@@ -221,32 +226,34 @@ This will measure all 5 metrics using your generated test questions.
 
 ## 🚀 Quick Commands
 
+Run all of these from the repo root:
+
 ```bash
 # 1. Extract schema (one time)
-python3 extract_schema.py
+python3 evaluation/qas/test-cases/extract_schema.py
 
 # 2. View schema
-cat schema_for_llm.txt
+cat evaluation/qas/test-cases/schema_for_llm.txt
 
 # 3. After ChatGPT generates questions, validate
-python3 validate_test_queries.py
+python3 evaluation/qas/test-cases/validate_test_queries.py
 
-# 4. Run full test suite
-python3 test_orchestrator_metrics.py
+# 4. Run full QAS evaluation
+npm run evaluate
 ```
 
 ---
 
 ## ✅ Success Checklist
 
-- [ ] Run `python3 extract_schema.py`
+- [ ] Run `python3 evaluation/qas/test-cases/extract_schema.py`
 - [ ] Copy `schema_for_llm.txt` contents
 - [ ] Paste into ChatGPT/Claude with prompt
 - [ ] Save generated JSON as `test_questions_answers.json`
-- [ ] Run `python3 validate_test_queries.py`
+- [ ] Run `python3 evaluation/qas/test-cases/validate_test_queries.py`
 - [ ] Fix any SQL errors
 - [ ] All queries validate successfully
-- [ ] Run `python3 test_orchestrator_metrics.py`
+- [ ] Run `npm run evaluate`
 
 ---
 

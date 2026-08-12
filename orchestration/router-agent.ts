@@ -2,7 +2,7 @@
 
 import { GoogleGenAI, Type } from '@google/genai';
 import fetch from 'node-fetch'; 
-import { runOrchestrator } from '../ev-supply-chain-sql-agent/dist/agent.js'; 
+import { runOrchestrator } from '../dist/agent.js';
 import * as dotenv from 'dotenv';
 
 dotenv.config();

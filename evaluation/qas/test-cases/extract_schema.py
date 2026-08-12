@@ -70,13 +70,13 @@ def save_schema_for_llm():
     schema = extract_full_schema()
     
     # Save to file
-    with open('schema_for_llm.txt', 'w') as f:
+    with open('evaluation/qas/test-cases/schema_for_llm.txt', 'w') as f:
         f.write(schema)
-    
+
     print("="*80)
     print("Schema Extraction Complete!")
     print("="*80)
-    print(f"\n✅ Saved to: schema_for_llm.txt")
+    print(f"\n✅ Saved to: evaluation/qas/test-cases/schema_for_llm.txt")
     print(f"\n📋 Copy this file and paste into ChatGPT/Claude with the prompt below:\n")
     
     # Print the prompt

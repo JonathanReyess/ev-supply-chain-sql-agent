@@ -1,257 +1,143 @@
-# EV Supply Chain Docking Agent
+# EV Supply Chain Multi-Agent System
 
-A natural language interface for dock scheduling and event analysis in EV supply chain operations.
-
-## Overview
-
-The Docking Agent provides a question-answering API for dock operations, enabling natural language queries about schedules, assignments, ETAs, and event causality. It uses LLM-based intent classification to route questions to optimized database queries.
-
-## Features
-
-- **Natural Language Queries**: Ask questions about dock schedules, assignments, and events
-- **Event Inference**: Understand why reassignments happened with detailed context
-- **Location-Aware**: Handles queries across multiple locations (Fremont CA, Shanghai, Austin TX, etc.)
-- **Pattern Matching Fallbacks**: Always returns relevant answers, even for vague questions
-- **Event Provenance**: Track assignment changes, ETA updates, and operational decisions
+A multi-agent system for Tesla EV supply chain operations 🚗⚡ — natural-language answers to both
+**analytical/historical** questions ("average delivery time per warehouse last quarter") and
+**real-time operational** questions ("why was door FCX-D10 reassigned?").
 
 ## Architecture
 
-The system uses **intent routing** (not text-to-SQL):
-1. LLM classifies user questions into predefined intents
-2. Extracts relevant entities (location, door, truck, etc.)
-3. Routes to handler functions with pre-written SQL queries
-4. Returns structured JSON responses with context
+Three agents, one router:
 
-See [TECHNICAL_CHANGES_SUMMARY.md](TECHNICAL_CHANGES_SUMMARY.md) for detailed architecture.
-
-## Quick Start
-
-### 1. Install Dependencies
-
-```bash
-cd docking_agent
-pip install -r requirements.txt
+```
+                        User question
+                              │
+                              ▼
+                ┌─────────────────────────┐
+                │   Router Agent           │   orchestration/router-agent.ts
+                │   (Gemini tool-calling   │   decides which agent(s) to call,
+                │    loop, max 5 steps)    │   can call both and combine results
+                └────────────┬─────────────┘
+                     ┌────────┴────────┐
+                     ▼                 ▼
+          ┌─────────────────┐  ┌──────────────────┐
+          │   SQL Agent      │  │  Docking Agent     │
+          │  "SQL-of-Thought"│  │  intent-routed QA  │
+          │  src/agent.ts    │  │  docking_agent/     │
+          │                  │  │                     │
+          │ historical /     │  │ real-time schedules,│
+          │ analytical SQL   │  │ door status,        │
+          │ (counts, trends, │  │ reassignment reasons│
+          │ KPIs, joins)     │  │                     │
+          └─────────────────┘  └──────────────────┘
 ```
 
-### 2. Generate Database
+- **Router Agent** (`orchestration/`) — the top-level orchestrator. Exposes two tools to an LLM
+  (`docking_agent_api`, `sql_orchestrator_agent`), can call either or both per question. See
+  [orchestration/README.md](orchestration/README.md).
+- **SQL Agent** (`src/`) — a looping, multi-step text-to-SQL orchestrator (`runOrchestrator()` in
+  `src/agent.ts`): schema linking → KPI decomposition → query planning → SQL generation → execution →
+  error correction → optional plotting. Its prompts live in `src/prompts/*.md`, its tools in `src/tools/`.
+- **Docking Agent** (`docking_agent/`) — a separate Python/FastAPI service. Uses **intent routing**, not
+  text-to-SQL: an LLM classifies the question into a predefined intent, extracts entities, and routes to a
+  handler function with a pre-written SQL query. See [docking_agent/README.md](docking_agent/README.md)
+  for its own architecture (it has an internal `orchestrator.py`, but that's a standalone tool-protocol
+  wrapper for future integrations — the live request path is `api.py → llm_router.py → query_handlers.py`).
+- **Evaluation** (`evaluation/`) — two independent LLM-based eval systems: one scores whether *answers*
+  are correct (QAS methodology), the other scores whether the *router* picked the right agent(s)
+  efficiently (LLM-as-judge over traces). See [evaluation/README.md](evaluation/README.md).
 
-```bash
-cd ..
-python generate_data.py
+## Directory map
+
+```
+orchestration/          Router agent — the top-level multi-agent orchestrator
+src/                     SQL Agent
+  agent.ts                 orchestrator entry point (runOrchestrator)
+  api.ts, api-embeddings.ts  HTTP APIs for the frontend (ports 8000 / 8001)
+  prompts/                  the 4 prompts the SQL agent's LLM steps use
+  tools/                    schema lookup, SQL execution, plotting, embeddings
+  manual-scripts/           ad hoc dev scripts (not an automated suite)
+  docs/                     feature docs (conversation history A/B)
+docking_agent/           Docking Agent (Python/FastAPI, independent service)
+  migrations/               SQLite schema
+  tests/                    test suite (run as `python3 -m docking_agent.tests.<name>`)
+evaluation/              Both eval systems — see evaluation/README.md
+  qas/                      answer-correctness eval (semantic + execution + datatype)
+    test-cases/               test questions, schema-extraction/generation workflow
+  router-judge/             routing-quality eval (LLM judge over router-agent traces)
+frontend/                Minimal ChatGPT-like web UI over the SQL/Docking APIs
+data/                    error-taxonomy.json (checked in); ev_supply_chain.db (generated, gitignored)
+plots/                   Chart output from the SQL agent's plotting tool (generated, gitignored)
+evaluation-results/      Eval run output (generated, gitignored)
+generate_data.py         Synthetic EV supply chain data generator
 ```
 
-This creates `data/ev_supply_chain.db` with synthetic EV supply chain data.
+## Quick start
 
-### 3. Seed Events
+### 1. Install dependencies
 
 ```bash
-cd docking_agent
-python seed_events.py
+npm install
+pip install -r requirements-datagen.txt   # for generate_data.py
+pip install -r docking_agent/requirements.txt
 ```
 
-This populates the database with event provenance data (356 events).
-
-### 4. Configure Environment
-
-Create `docking_agent/.env`:
+### 2. Generate the database
 
 ```bash
-# LLM Configuration
+python3 generate_data.py            # creates data/ev_supply_chain.db
+cd docking_agent && python3 seed_events.py && cd ..   # populates event provenance data
+```
+
+### 3. Configure environment
+
+Root `.env`:
+```bash
+GEMINI_MODEL=gemini-2.5-flash
+GOOGLE_API_KEY=your_api_key_here
+```
+
+`docking_agent/.env`:
+```bash
 LLM_PROVIDER=gemini
 LLM_API_KEY=your_api_key_here
 LLM_MODEL=gemini-2.0-flash-exp
 USE_LLM_ROUTER=true
-
-# Database
 DB_PATH=../data/ev_supply_chain.db
 ```
 
-### 5. Start API Server
+### 4. Run the agents
 
 ```bash
-cd docking_agent
-uvicorn api:app --reload --port 8088
+# SQL Agent API (port 8000)
+npm run api
+
+# Docking Agent API (port 8088), in another terminal
+cd docking_agent && uvicorn api:app --reload --port 8088
+
+# Web UI (port 3000), in another terminal — see frontend/README.md
+npm run frontend
 ```
 
-### 6. Test Queries
+Or drive the **Router Agent** directly instead of the web UI (requires a build first, since it imports
+the compiled SQL agent — see [orchestration/README.md](orchestration/README.md)):
 
 ```bash
-curl -X POST http://localhost:8088/qa \
-  -H "Content-Type: application/json" \
-  -d '{"question": "What is the schedule for Shanghai doors?"}'
-
-curl -X POST http://localhost:8088/qa \
-  -H "Content-Type: application/json" \
-  -d '{"question": "Why was door FCX-D10 reassigned?"}'
-
-curl -X POST http://localhost:8088/qa \
-  -H "Content-Type: application/json" \
-  -d '{"question": "How many inbound at Fremont CA?"}'
+npm run build
+npm run router
 ```
 
-## API Documentation
-
-Once running, visit:
-- Interactive docs: http://localhost:8088/docs
-- OpenAPI spec: http://localhost:8088/openapi.json
-
-## Supported Query Types
-
-### 1. Schedule Queries
-- "What is the door schedule at Fremont?"
-- "Show me Shanghai doors"
-- "What's happening at dock 4?"
-
-### 2. Reassignment Queries
-- "Why was door FCX-D10 reassigned?"
-- "What caused the reassignment at door 4?"
-- "Tell me about the door change at Berlin"
-
-### 3. ETA Queries
-- "What's the earliest ETA for part C00015?"
-- "When will the next inbound truck arrive at Shanghai?"
-
-### 4. Count Queries
-- "How many inbound at Shanghai?"
-- "Count outbound assignments at Fremont"
-
-See [EVENT_INFERENCE_TEST_QUESTIONS.md](EVENT_INFERENCE_TEST_QUESTIONS.md) for 128 test questions.
-
-## Project Structure
-
-```
-docking-agent-clean/
-├── docking_agent/          # Main application
-│   ├── api.py             # FastAPI endpoints
-│   ├── llm_router.py      # Intent classification
-│   ├── agent.py           # Assignment logic
-│   ├── heuristic.py       # Scheduling heuristics
-│   ├── solver.py          # Optimization solver
-│   ├── seed_events.py     # Event data generator
-│   ├── migrations/        # Database schema
-│   └── requirements.txt   # Python dependencies
-├── data/
-│   └── ev_supply_chain.db # SQLite database
-├── generate_data.py       # Database generator
-└── *.md                   # Documentation
-```
-
-## Documentation
-
-- [DOCKING_AGENT_FEATURES.md](DOCKING_AGENT_FEATURES.md) - Feature overview
-- [TECHNICAL_CHANGES_SUMMARY.md](TECHNICAL_CHANGES_SUMMARY.md) - Architecture details
-- [EVENT_INFERENCE_TEST_QUESTIONS.md](EVENT_INFERENCE_TEST_QUESTIONS.md) - Test questions
-- [docking_agent/INTEGRATION_GUIDE.md](docking_agent/INTEGRATION_GUIDE.md) - Integration guide
-- [docking_agent/ADVANCED_FEATURES.md](docking_agent/ADVANCED_FEATURES.md) - Advanced features
-
-## Key Technologies
-
-- **FastAPI**: REST API framework
-- **SQLite**: Database for supply chain data
-- **Google Gemini / OpenAI**: LLM for intent classification
-- **Python 3.12+**: Runtime
-
-## Database Schema
-
-The database includes:
-- `dock_doors`: Physical dock door locations
-- `dock_assignments`: Scheduled truck/load assignments
-- `dock_events`: Event provenance (assignments, reassignments, completions)
-- `inbound_trucks`: Inbound truck schedules
-- `outbound_loads`: Outbound load schedules
-- Supply chain tables: `suppliers`, `components`, `inventory`, `purchase_orders`, etc.
-
-See `docking_agent/migrations/` for full schema.
-
-## Event Types
-
-The system tracks:
-- **assigned**: Initial door assignments
-- **reassigned**: Door changes (with reasons: priority_change, eta_slip, operational_conflict)
-- **completed**: Finished operations
-- **eta_updated**: Truck ETA changes
-
-Each event includes:
-- Timestamp
-- Location and door
-- Reason code
-- Detailed context (JSON)
-
-## Development
-
-### Run Tests
+### 5. Run the evaluators
 
 ```bash
-cd docking_agent
-pytest test_advanced.py
+npm run evaluate           # QAS: is the answer correct?
+npm run evaluate:router    # router-judge: did the router pick the right agent(s)?
 ```
 
-### Add New Query Type
+See [evaluation/README.md](evaluation/README.md) for the full breakdown of what each measures and where
+their test cases live.
 
-1. Add intent to `llm_router.py`:
-```python
-ALLOWED_INTENTS = [..., "new_intent"]
-```
+## Key technologies
 
-2. Update prompt in `llm_router.py`:
-```python
-USER_TMPL = """...
-- new_intent: description (slots: ...)
-..."""
-```
-
-3. Add handler in `api.py`:
-```python
-def handle_new_intent(param1, param2):
-    conn = _conn()
-    cur = conn.cursor()
-    rows = cur.execute("SELECT ... FROM ... WHERE ...", (param1, param2)).fetchall()
-    return {"answer": ..., "explanation": ...}
-```
-
-4. Route in `qa()` endpoint:
-```python
-elif intent == "new_intent":
-    out = handle_new_intent(slots.get("param1"), slots.get("param2"))
-```
-
-## Performance
-
-- **Location extraction**: ~95% success rate
-- **Query latency**: <100ms (excluding LLM)
-- **LLM latency**: 200-400ms
-- **Events**: 356 total (10 with priority_delta)
-
-## Troubleshooting
-
-### "No events found for door"
-- Run `python seed_events.py` to populate events
-
-### "LLM router disabled"
-- Set `USE_LLM_ROUTER=true` in `.env`
-- Provide valid `LLM_API_KEY`
-
-### "Unable to open database file"
-- Run `python generate_data.py` from project root
-- Check `DB_PATH` in `.env`
-
-## License
-
-MIT
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make changes
-4. Run tests
-5. Submit a pull request
-
-## Contact
-
-For questions or issues, please open a GitHub issue.
-
----
-
-**Built for Tesla supply chain operations** 🚗⚡
-
+- **TypeScript / Node** (SQL Agent, Router Agent, evaluation) — Gemini 2.5 Flash via `@google/genai`, DuckDB
+- **Python / FastAPI** (Docking Agent) — Gemini/OpenAI for intent classification, SQLite, OR-Tools for batch optimization
+- **SQLite** — shared database (`data/ev_supply_chain.db`)

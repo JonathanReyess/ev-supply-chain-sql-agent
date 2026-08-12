@@ -198,17 +198,21 @@ print(result.result)
 
 ## 🧪 Testing
 
+Tests live in `docking_agent/tests/`. They use absolute `docking_agent.*` imports, so run them in **module mode from the repo root**, not as bare scripts:
+
 ```bash
 # Run comprehensive test suite
-python3 docking_agent/test_advanced.py
+python3 -m docking_agent.tests.test_advanced
 
-# Test specific features
+# Test specific features directly against the live /qa handler
 python3 -c "
-from docking_agent.qa import answer_question
-result = answer_question('Why was door 4 reassigned?')
+from docking_agent.api import qa, QARequest
+result = qa(QARequest(question='Why was door 4 reassigned?'))
 print(result)
 "
 ```
+
+> Note: `docking_agent/orchestrator.py` (`DockingOrchestrator`) is a standardized tool-protocol wrapper used by `docking_agent/tests/test_advanced.py` and meant for future multi-agent integration — it is **not** on the live request path. The actual `/qa` endpoint in `api.py` calls `llm_router.py` (intent classification) then `query_handlers.py`/`agent.py` directly.
 
 ## 📚 API Endpoints
 
@@ -264,7 +268,7 @@ print(result)
 
 ## 🎓 Examples
 
-See [ADVANCED_FEATURES.md](./ADVANCED_FEATURES.md) for detailed examples and usage patterns.
+See [INTEGRATION_GUIDE.md](./INTEGRATION_GUIDE.md) for multi-agent integration patterns and the full tool reference.
 
 See [TESTING.md](./TESTING.md) for API testing examples.
 
@@ -322,7 +326,7 @@ MIT License - See main repository for details.
 For issues:
 1. Check health: `curl http://localhost:8088/health`
 2. Review logs
-3. Run test suite: `python3 docking_agent/test_advanced.py`
+3. Run test suite (from repo root): `python3 -m docking_agent.tests.test_advanced`
 4. Check configuration with: `curl http://localhost:8088/debug/router`
 
 ---

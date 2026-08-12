@@ -16,7 +16,7 @@ npm run evaluate:quick
 npm run evaluate
 
 # Custom limit
-npx tsx src/evaluation/run-evaluation.ts 5
+npx tsx evaluation/qas/run-evaluation.ts 5
 ```
 
 ### Prerequisites
@@ -66,7 +66,7 @@ Final Score = (0.40 × Semantic) + (0.40 × Execution) + (0.20 × Datatype)
 
 ## Output
 
-Results saved to `reports/evaluation-runs/run-{timestamp}/`:
+Results saved to `evaluation-results/qas-runs/run-{timestamp}/`:
 
 - **`test-results.jsonl`** - Raw agent outputs
 - **`evaluation-results.jsonl`** - QAS scores for each test
@@ -119,7 +119,7 @@ Each line in `evaluation-results.jsonl`:
 
 ## Test Questions
 
-25 questions from `test_workflow/test_questions_answers.json`:
+25 questions from `evaluation/qas/test-cases/test_questions_answers.json`:
 - Questions 1-15: SQL agent (easy/medium/hard)
 - Questions 16-25: Docking agent (easy/medium/hard)
 
@@ -132,18 +132,18 @@ Each question includes:
 
 ```bash
 # View all results
-cat reports/evaluation-runs/run-*/evaluation-results.jsonl | jq .
+cat evaluation-results/qas-runs/run-*/evaluation-results.jsonl | jq .
 
 # Find failed tests
-cat reports/evaluation-runs/run-*/evaluation-results.jsonl | \
+cat evaluation-results/qas-runs/run-*/evaluation-results.jsonl | \
   jq 'select(.qas_evaluation.passed == false)'
 
 # Calculate pass rate
-cat reports/evaluation-runs/run-*/evaluation-results.jsonl | \
+cat evaluation-results/qas-runs/run-*/evaluation-results.jsonl | \
   jq '[.qas_evaluation.passed] | add / length'
 
 # Show score breakdown
-cat reports/evaluation-runs/run-*/evaluation-results.jsonl | \
+cat evaluation-results/qas-runs/run-*/evaluation-results.jsonl | \
   jq '{id: .test_id, final: .qas_evaluation.final_score, semantic: .qas_evaluation.semantic_score, execution: .qas_evaluation.execution_score, type: .qas_evaluation.datatype_score}'
 ```
 

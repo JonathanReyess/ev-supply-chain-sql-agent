@@ -1,7 +1,7 @@
 // evaluation-runner.ts
 // Runs router agent on test questions and collects detailed execution traces
 
-import { runRouterAgent } from './router-agent.js';
+import { runRouterAgent } from '../../orchestration/router-agent.js';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -230,7 +230,7 @@ function loadTestQuestions(jsonPath: string): any {
 // Run evaluation on a set of questions
 export async function runEvaluation(
   questionsJsonPath: string, 
-  outputDir: string = './evaluation-results'
+  outputDir: string = './evaluation-results/router-judge-runs'
 ): Promise<EvaluationRun> {
   
   console.log('\n' + '='.repeat(100));
@@ -381,8 +381,8 @@ export async function runEvaluation(
 
 // Main execution
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const questionsPath = process.argv[2] || './test-questions.json'; 
-  const outputDir = process.argv[3] || './evaluation-results';
+  const questionsPath = process.argv[2] || './evaluation/router-judge/test-questions.json';
+  const outputDir = process.argv[3] || './evaluation-results/router-judge-runs';
 
   runEvaluation(questionsPath, outputDir)
     .then(() => {
